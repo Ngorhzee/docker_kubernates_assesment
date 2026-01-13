@@ -1,0 +1,58 @@
+
+# BACKEND SERVICE (ClusterIP)
+
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-service
+  namespace: muchtodo
+  labels:
+    app: backend
+    component: api
+spec:
+  type: ClusterIP
+  # ClusterIP: Internal service (accessed via Ingress)
+  
+  selector:
+    app: backend
+    component: api
+  
+  ports:
+  - name: http
+    port: 8080
+    # Service listens on port 8080
+    targetPort: 8080
+    # Routes to Pod's port 8080
+    protocol: TCP
+  
+  # Session affinity
+  sessionAffinity: None
+
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend-nodeport
+  namespace: muchtodo
+  labels:
+    app: backend
+    component: api
+spec:
+  type: NodePort
+  
+  
+  selector:
+    app: backend
+    component: api
+  
+  ports:
+  - name: http
+    port: 8080
+    # Service port (internal)
+    targetPort: 8080
+    # Pod port
+    nodePort: 30080
+    
+    protocol: TCP
+

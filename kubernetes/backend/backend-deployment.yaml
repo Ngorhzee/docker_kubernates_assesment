@@ -1,0 +1,166 @@
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend-deployment
+  namespace: muchtodo
+  labels:
+    app: backend
+    component: api
+spec:
+
+  replicas: 2
+  
+  # Selector must match Pod labels
+  selector:
+    matchLabels:
+      app: backend
+      component: api
+  
+  # Deployment strategy
+  strategy:
+    type: RollingUpdate
+
+    rollingUpdate:
+      maxSurge: 1
+     
+      
+      maxUnavailable: 0
+    
+  
+  # Pod template
+  template:
+    metadata:
+      labels:
+        app: backend
+        component: api
+      annotations:
+        # Annotations for monitoring/logging (optional)
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+        prometheus.io/path: "/metrics"
+    
+    spec:
+      # Security context for the Pod
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      
+      containers:
+      - name: backend
+        image: muchtodo-backend:1.0
+        imagePullPolicy: IfNotPresent
+        # IfNotPresent: Use local image if available
+        # For production, use Always and push to a registry
+        
+        ports:
+        - name: http
+          containerPort: 8080
+          protocol: TCP
+        
+        # Environment variables from ConfigMap
+        envFrom:
+        - configMapRef:
+            name: backend-config
+        
+        # Environment variables from Secret
+        env:
+        - name: MONGO_URI
+          valueFrom:
+            secretKeyRef:
+              name: backend-secret
+              key: MONGO_URI
+        
+        - name: JWT_SECRET_KEY
+          valueFrom:
+            secretKeyRef:
+              name: backend-secret
+              key: JWT_SECRET_KEY
+        
+     
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+            # Each Pod gets at least 128MB RAM and 0.1 CPU
+          
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+            # Each Pod can use max 256MB RAM and 0.2 CPU
+        
+        # Liveness probe: Is the container alive?
+        # If this fails 3 times, Kubernetes restarts the container
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+            scheme: HTTP
+          initialDelaySeconds: 30
+          # Wait 30 seconds before first check (app startup time)
+          periodSeconds: 10
+          # Check every 10 seconds
+          timeoutSeconds: 5
+          # Give up after 5 seconds
+          failureThreshold: 3
+          # Restart after 3 failed checks
+          successThreshold: 1
+          # Consider healthy after 1 successful check
+        
+        # Readiness probe: Is the container ready for traffic?
+        # If this fails, Kubernetes stops sending traffic but doesn't restart
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8080
+            scheme: HTTP
+          initialDelaySeconds: 10
+          
+          periodSeconds: 5
+        
+          timeoutSeconds: 3
+        
+          failureThreshold: 3
+         
+          successThreshold: 1
+       
+        startupProbe:
+          httpGet:
+            path: /health
+            port: 8080
+            scheme: HTTP
+          initialDelaySeconds: 5
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 10
+
+        securityContext:
+          allowPrivilegeEscalation: false
+          # Prevents process from gaining more privileges
+          
+          runAsNonRoot: true
+          # Ensures container doesn't run as root
+          
+          runAsUser: 1000
+          # Run as user 1000 (matches our Dockerfile)
+          
+          capabilities:
+            drop:
+            - ALL
+          # Drop all Linux capabilities (security hardening)
+          
+          readOnlyRootFilesystem: false
+      
+      
+      # Restart policy
+      restartPolicy: Always
+     
+      
+      # DNS policy
+      dnsPolicy: ClusterFirst
+      # Use cluster DNS (allows service name resolution)
+      
+      # Termination grace period
+      terminationGracePeriodSeconds: 30
+      # When stopping, wait 30 seconds for graceful shutdown

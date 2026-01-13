@@ -1,0 +1,124 @@
+# ==============================================
+# MONGODB DEPLOYMENT
+# ==============================================
+# A Deployment manages a set of identical Pods
+# 
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mongodb-deployment
+  namespace: muchtodo
+  labels:
+    app: mongodb
+    component: database
+spec:
+  
+  replicas: 1
+  
+ 
+  selector:
+    matchLabels:
+      app: mongodb
+      component: database
+  
+  # Deployment strategy
+  strategy:
+    type: Recreate
+ 
+  template:
+    metadata:
+      labels:
+        app: mongodb
+        component: database
+    
+    spec:
+  
+      securityContext:
+        # Run Pod as non-root user
+        fsGroup: 999
+    
+      
+      containers:
+      - name: mongodb
+        image: mongo:8.0
+        imagePullPolicy: IfNotPresent
+        
+        ports:
+        - name: mongodb
+          containerPort: 27017
+          protocol: TCP
+        
+        # Environment variables from Secret
+        env:
+        - name: MONGO_INITDB_ROOT_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: mongodb-secret
+              key: mongodb-root-username
+        
+        - name: MONGO_INITDB_ROOT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: mongodb-secret
+              key: mongodb-root-password
+        
+        - name: MONGO_INITDB_DATABASE
+          valueFrom:
+            secretKeyRef:
+              name: mongodb-secret
+              key: mongodb-database
+        
+        # Mount the persistent volume
+        volumeMounts:
+        - name: mongodb-storage
+          mountPath: /data/db
+          # This is where MongoDB stores its data
+        
+        # Resource limits and requests
+        resources:
+          # Requests: Guaranteed resources
+          requests:
+            memory: "512Mi"
+            cpu: "250m"
+            # 250m = 0.25 CPU cores
+          
+          # Limits: Maximum resources
+          limits:
+            memory: "1Gi"
+            cpu: "500m"
+        
+       
+        livenessProbe:
+          exec:
+            command:
+            - mongosh
+            - --quiet
+            - --eval
+            - "db.adminCommand('ping')"
+          initialDelaySeconds: 30
+          # Wait 30 seconds before first check (startup time)
+          periodSeconds: 10
+          # Check every 10 seconds
+          timeoutSeconds: 5
+          # Give up after 5 seconds
+          failureThreshold: 3
+        
+        readinessProbe:
+          exec:
+            command:
+            - mongosh
+            - --quiet
+            - --eval
+            - "db.adminCommand('ping')"
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          timeoutSeconds: 3
+          failureThreshold: 3
+      
+      # Define volumes used by containers
+      volumes:
+      - name: mongodb-storage
+        persistentVolumeClaim:
+          claimName: mongodb-pvc
+          # This connects to the PVC we created earlier

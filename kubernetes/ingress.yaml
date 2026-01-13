@@ -1,0 +1,52 @@
+
+
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: muchtodo-ingress
+  namespace: muchtodo
+  labels:
+    app: muchtodo
+  annotations:
+    # Ingress class (which controller to use)
+    spec.ingressClassName: "nginx"
+    
+    # Nginx-specific annotations
+    nginx.ingress.kubernetes.io/rewrite-target: /
+    # Rewrite URL path before sending to backend
+    
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+  
+    
+    nginx.ingress.kubernetes.io/backend-protocol: "HTTP"
+    # Backend uses HTTP (not HTTPS)
+    
+    # CORS configuration (if needed)
+    nginx.ingress.kubernetes.io/enable-cors: "true"
+    nginx.ingress.kubernetes.io/cors-allow-origin: "*"
+    # In production, specify exact origins
+    
+    # Connection timeouts
+    nginx.ingress.kubernetes.io/proxy-connect-timeout: "60"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "60"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "60"
+    
+    # Body size limit (for file uploads)
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+spec:
+  # Ingress rules
+  rules:
+  # Rule 1: Route muchtodo.local to backend
+  - host: muchtodo.local
+    
+    http:
+      paths:
+      # Route all paths to backend service
+      - path: /
+        pathType: Prefix
+
+        backend:
+          service:
+            name: backend-service
+            port:
+              number: 8080

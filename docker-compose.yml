@@ -1,0 +1,101 @@
+version: '3.8'
+
+networks:
+  muchtodo-network:
+    driver: bridge
+  
+
+volumes:
+  mongo_data:
+    driver: local
+  mongodb_config:
+    driver: local
+  redis_data:
+    driver: local
+services:
+  database: 
+    image: mongo:8.0
+    container_name: muchtodo-mongodb
+    restart: unless-stopped
+    ports:
+     - "27017:27017"
+
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: muchtodousr
+      MONGO_INITDB_ROOT_PASSWORD: Password!234
+      MONGO_INITDB_DATABASE: much_todo_db
+
+    volumes:
+      - mongo_data:/data/db
+      - mongodb_config:/data/configdb
+
+    healthcheck:
+      test: ["CMD", "mongosh","--eval","db.adminCommand('ping')"]
+    
+    networks:
+      - muchtodo-network
+
+  redis: 
+    image: redis:7.2-alpine
+    container_name: muchtodo-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    networks:
+      - muchtodo-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1m30s
+      timeout: 30s
+      retries: 5
+      start_period: 30s
+
+  backend:
+    build: 
+      context: .
+      dockerfile: Dockerfile
+    
+    container_name: muchtodo_backend
+    restart: unless-stopped
+    ports:
+      - "3000:8080"
+
+    environment:
+      PORT: 8080
+      MONGO_URI: mongodb://muchtodousr:Password!234@database:27017/much_todo_db?authSource=admin
+      DB_NAME: much_todo_db
+
+      ENABLE_CACHE: "true"
+      REDIS_ADDR: redis:6379
+  
+      JWT_SECRET_KEY: your-super-secret-key-that-is-long-and-random
+      JWT_EXPIRATION_HOURS: 72
+
+      ALLOWED_ORIGINS: http://localhost:5173,http://localhost:3000
+
+      COOKIE_DOMAINS: localhost
+      SECURE_COOKIE: "false"
+
+      LOG_LEVEL: DEBUG
+      LOG_FORMAT: json
+    
+    networks:
+      - muchtodo-network
+    
+    depends_on:
+      database:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+
+
+
+
+
+
+
+

@@ -1,0 +1,36 @@
+# ==============================================
+# MONGODB SERVICE
+# ==============================================
+
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: mongodb-service
+  namespace: muchtodo
+  labels:
+    app: mongodb
+    component: database
+spec:
+  # Service type
+  type: ClusterIP
+
+  selector:
+    app: mongodb
+    component: database
+  
+  # Ports configuration
+  ports:
+  - name: mongodb
+    # Port: The port this Service listens on
+    port: 27017
+    # TargetPort: The port on the Pod
+    targetPort: 27017
+    # Protocol
+    protocol: TCP
+  
+  # Session affinity (optional)
+  sessionAffinity: ClientIP
+
+
+
